@@ -199,7 +199,7 @@ public class MainActivity extends SplitCompatActivityBase
 			}, 1, MINUTES);
 		}
 
-		String reqUrl = "https://api.github.com/repos/AndreyPavlenko/Fermata/releases/latest";
+		String reqUrl = "https://api.github.com/repos/edersonsousa90/Fermata-Custom/releases/latest";
 		HttpConnection.connect(o -> o.url(reqUrl), (resp, err) -> {
 			if (err != null) {
 				Log.e(err, "Failed to check updates");
@@ -215,12 +215,14 @@ public class MainActivity extends SplitCompatActivityBase
 				try {
 					JSONObject json = new JSONObject(TextUtils.toString(p, UTF_8));
 					String tag = json.getString("tag_name");
+					if (!tag.matches("custom-v[0-9]+\\.[0-9]+\\.[0-9]+-r[0-9]+")) return completedNull();
+					String releaseVersion = tag.substring(8);
 					String[] res = new String[2];
 					res[0] = tag;
 					int idx = tag.indexOf('(');
 					if (idx != -1) tag = tag.substring(0, idx);
 
-					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, tag.trim()) < 0) {
+					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, releaseVersion) < 0) {
 						Log.i("New version is available: ", res[0]);
 						JSONArray assets = json.getJSONArray("assets");
 						String ext = "armeabi".equals(Build.SUPPORTED_ABIS[0]) ? "-arm.apk" : "-arm64.apk";
@@ -228,7 +230,10 @@ public class MainActivity extends SplitCompatActivityBase
 						for (int i = 0, n = assets.length(); i < n; i++) {
 							JSONObject asset = assets.getJSONObject(i);
 							String name = asset.getString("name");
-							if (name.endsWith(ext)) res[1] = asset.getString("browser_download_url");
+							if (name.equals("Fermata-Custom" + ext)) {
+								String url = asset.getString("browser_download_url");
+								if (url.startsWith("https://github.com/edersonsousa90/Fermata-Custom/releases/download/")) res[1] = url;
+							}
 						}
 
 						return (res[1] != null) ? completed(res) : completedNull();
@@ -241,11 +246,11 @@ public class MainActivity extends SplitCompatActivityBase
 					return failed(ex);
 				}
 			}).main().onSuccess(res -> {
-				if (res == null) return;
+				if (res == null || activeInstance != this || isFinishing() || FermataApplication.get().isMirroringMode()) return;
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
 								getString(R.string.update_question, res[0]),
 								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
-						.onSuccess(r -> update(res[1], ps, deletePref));
+						.onSuccess(r -> { if (Boolean.TRUE.equals(r)) update(res[1], ps, deletePref); });
 			});
 
 			return completedVoid();
