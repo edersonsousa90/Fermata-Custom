@@ -12,6 +12,10 @@
 
 O workflow existente aceita os segredos CI_KEYSTORE (keystore codificado em Base64), CI_ALIAS, CI_KEY_PWD e CI_KEYSTORE_PWD. Gere uma chave de release localmente com o keytool do JDK, guarde cópia protegida fora do repositório e configure os valores em Settings > Secrets and variables > Actions. Nunca publique a chave, senhas ou Base64 em commits, issues ou logs.
 
+Configure também a variável de repositório CUSTOM_CERT_SHA256 (em Actions > Variables) com a impressão digital SHA-256 do certificado público da chave. Consulte-a localmente com `keytool -list -v -keystore fermata-custom.jks`. A impressão digital pública não é a chave privada. O workflow recusa certificados divergentes, pacote incorreto, versão incorreta ou ausência de ARM64. Não compartilhe senhas nem o arquivo da chave no chat.
+
+O workflow de publicação é executado manualmente a partir de master, depois da revisão da branch candidata. Use uma tag como custom-v2.0.2-r1 e revise o release em rascunho antes de publicar.
+
 Preserve o identificador do pacote e a chave nas versões futuras. Se a assinatura do APK experimental for diferente, uma reinstalação inicial poderá ser necessária; exporte preferências quando possível. Não desinstale antes de verificar a necessidade.
 
 ## Distribuição
