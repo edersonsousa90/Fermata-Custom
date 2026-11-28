@@ -176,8 +176,10 @@ public class MainActivity extends SplitCompatActivityBase
 		});
 	}
 
-	public void checkUpdates() {
-		if (!BuildConfig.AUTO) return;
+	public void checkUpdates() { checkUpdates(false); }
+
+	public void checkUpdates(boolean manual) {
+		if (!BuildConfig.AUTO || FermataApplication.get().isMirroringMode()) return;
 
 		PreferenceStore ps = FermataApplication.get().getPreferenceStore();
 		Pref<Supplier<String[]>> deletePref = sa("DELETE_ON_STARTUP", new String[0]);
@@ -217,7 +219,8 @@ public class MainActivity extends SplitCompatActivityBase
 					String tag = json.getString("tag_name");
 					if (!tag.matches("custom-v[0-9]+\\.[0-9]+\\.[0-9]+-r[0-9]+")) return completedNull();
 					String releaseVersion = tag.substring(8);
-					String[] res = new String[2];
+					String[] res = new String[3];
+					res[2] = json.optString("body", "");
 					res[0] = tag;
 					int idx = tag.indexOf('(');
 					if (idx != -1) tag = tag.substring(0, idx);
@@ -246,9 +249,13 @@ public class MainActivity extends SplitCompatActivityBase
 					return failed(ex);
 				}
 			}).main().onSuccess(res -> {
-				if (res == null || activeInstance != this || isFinishing() || FermataApplication.get().isMirroringMode()) return;
+				if (activeInstance != this || isFinishing() || FermataApplication.get().isMirroringMode()) return;
+				if (res == null) {
+					if (manual) showAlert(this, "Nenhuma atualização disponível.");
+					return;
+				}
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
-								getString(R.string.update_question, res[0]),
+								getString(R.string.update_question, res[0]) + (res[2].isEmpty() ? "" : "\n\n" + res[2]),
 								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
 						.onSuccess(r -> { if (Boolean.TRUE.equals(r)) update(res[1], ps, deletePref); });
 			});
