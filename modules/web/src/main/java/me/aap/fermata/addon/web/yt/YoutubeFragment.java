@@ -196,13 +196,13 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 				@Override
 				public void enable(me.aap.utils.ui.view.FloatingButton fb,
 						me.aap.utils.ui.fragment.ActivityFragment fragment) {
-					super.enable(fb, fragment);
+					me.aap.utils.ui.view.FloatingButton.Mediator.Back.super.enable(fb, fragment);
 					fb.setVisibility(View.GONE);
 				}
 
 				@Override
 				public void disable(me.aap.utils.ui.view.FloatingButton fb) {
-					super.disable(fb);
+					me.aap.utils.ui.view.FloatingButton.Mediator.Back.super.disable(fb);
 					fb.setVisibility(View.VISIBLE);
 				}
 			};
