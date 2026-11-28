@@ -387,4 +387,10 @@
     <string name="err_failed_to_download">Falha na transferência %1$s</string>
     <string name="err_no_audio_record_perm">Não é concedida autorização para gravação áudio</string>
     <string name="err_failed_start_service">Não iniciou o serviço: %s</string>
+    <string name="custom_system">Sistema</string>
+    <string name="custom_check_now">Verificar atualizações agora</string>
+    <string name="custom_installed_version">Versão instalada: %1$s</string>
+    <string name="custom_system_description">Atualizações, backup e informações do aplicativo</string>
+    <string name="custom_interface_description">Aparência do celular e do Android Auto</string>
+    <string name="custom_youtube_description">Tema, reprodução e proporção do vídeo</string>
 </resources>
