@@ -79,6 +79,7 @@ public class NavBarMediator extends PrefNavBarMediator
 		Context ctx = nb.getContext();
 
 		for (String name : names) {
+			if ("menu".equals(name) && MainActivityDelegate.get(ctx).isCarActivity()) continue;
 			if (!"menu".equals(name)) {
 				FermataAddon candidate = amgr.getAddon(name);
 				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
@@ -99,7 +100,7 @@ public class NavBarMediator extends PrefNavBarMediator
 							items.size() < max));
 					continue;
 				case "menu":
-					items.add(create(ctx, R.id.menu, me.aap.utils.R.drawable.menu, R.string.menu,
+					items.add(create(ctx, R.id.menu, R.drawable.settings, R.string.settings,
 							items.size() < max));
 					continue;
 			}
@@ -235,6 +236,7 @@ public class NavBarMediator extends PrefNavBarMediator
 	}
 
 	public void showMenu(MainActivityDelegate a) {
+		if (a.isCarActivity()) return;
 		OverlayMenu menu = a.findViewById(R.id.nav_menu_view);
 		menu.show(b -> {
 			b.setSelectionHandler(this);
@@ -247,7 +249,7 @@ public class NavBarMediator extends PrefNavBarMediator
 
 			b.addItem(R.id.nav_about, R.drawable.about, R.string.about);
 			if (!a.isCarActivity()) b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
-			if (BuildConfig.AUTO) b.addItem(R.id.nav_donate, R.drawable.coffee, R.string.donate);
+			
 			b.addItem(R.id.nav_exit, R.drawable.exit, a.isCarActivityNotMirror() ? R.string.restart : R.string.exit);
 		});
 	}
