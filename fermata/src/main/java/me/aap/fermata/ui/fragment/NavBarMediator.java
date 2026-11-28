@@ -80,6 +80,7 @@ public class NavBarMediator extends PrefNavBarMediator
 
 		for (String name : names) {
 			if ("menu".equals(name) && MainActivityDelegate.get(ctx).isCarActivity()) continue;
+			if (!"menu".equals(name) && !MainActivityDelegate.get(ctx).isCarActivity() && amgr.hasAddon(R.id.youtube_fragment)) continue;
 			if (!"menu".equals(name)) {
 				FermataAddon candidate = amgr.getAddon(name);
 				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
@@ -263,7 +264,7 @@ public class NavBarMediator extends PrefNavBarMediator
 			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
 			if (a.isCarActivity()) return false;
 			if (a.getAppActivity() instanceof me.aap.fermata.ui.activity.MainActivity phone) {
-				phone.checkUpdates();
+				phone.checkUpdates(true);
 				return true;
 			}
 			return false;
