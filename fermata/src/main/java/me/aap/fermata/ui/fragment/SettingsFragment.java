@@ -294,9 +294,8 @@ public class SettingsFragment extends MainActivityFragment
 
 	private PreferenceViewAdapter createAdapter(MainActivityDelegate a) {
 		if (BuildConfig.AUTO && !a.isCarActivity()) {
-			FermataAddon youtube = FermataApplication.get().getAddonManager().getAddon("youtube");
-			if (youtube != null && youtube.getAddonId() == R.id.youtube_fragment) {
-				return createCustomAdapter(a, youtube);
+			for (FermataAddon addon : FermataApplication.get().getAddonManager().getAddons()) {
+				if (addon.getAddonId() == R.id.youtube_fragment) return createCustomAdapter(a, addon);
 			}
 		}
 		MediaLibPrefs mediaPrefs = a.getMediaServiceBinder().getLib().getPrefs();
@@ -729,14 +728,14 @@ public class SettingsFragment extends MainActivityFragment
 				MainActivityPrefs.TOOL_BAR_SIZE, MainActivityPrefs.CONTROL_PANEL_SIZE,
 				MainActivityPrefs.TEXT_ICON_SIZE);
 
-		PreferenceSet system = root.subSet(o -> o.title = R.string.other);
+		PreferenceSet system = root.subSet(o -> o.ctitle = "Sistema");
 		system.addBooleanPref(o -> {
 			o.store = a.getPrefs();
 			o.pref = MainActivityPrefs.CHECK_UPDATES;
 			o.title = R.string.check_updates;
 		});
 		system.addButton(o -> {
-			o.title = R.string.update;
+			o.ctitle = "Verificar atualizações agora";
 			o.onClick = () -> {
 				if (a.getAppActivity() instanceof me.aap.fermata.ui.activity.MainActivity phone)
 					phone.checkUpdates(true);
