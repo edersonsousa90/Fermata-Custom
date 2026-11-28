@@ -1,0 +1,84 @@
+name: Publish signed Custom APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New release tag (example: custom-v2.0.2-r1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref_name == 'master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure permanent signing
+        env:
+          CI_KEYSTORE: ${{ secrets.CI_KEYSTORE }}
+          CI_ALIAS: ${{ secrets.CI_ALIAS }}
+          CI_KEY_PWD: ${{ secrets.CI_KEY_PWD }}
+          CI_KEYSTORE_PWD: ${{ secrets.CI_KEYSTORE_PWD }}
+        run: |
+          set -eu
+          : "${CI_KEYSTORE:?Missing signing key}"
+          : "${CI_ALIAS:?Missing alias}"
+          : "${CI_KEY_PWD:?Missing key password}"
+          : "${CI_KEYSTORE_PWD:?Missing store password}"
+          umask 077
+          printf '%s' "$CI_KEYSTORE" | base64 -d > keystore.jks
+          printf 'storeFile=%s/keystore.jks\nkeyAlias=%s\nkeyPassword=%s\nstorePassword=%s\n' "$PWD" "$CI_ALIAS" "$CI_KEY_PWD" "$CI_KEYSTORE_PWD" > local.properties
+      - name: Build ARM64
+        env:
+          NO_GS: true
+        run: |
+          chmod +x gradlew
+          ./gradlew fermata:packageAutoReleaseUniversalApk -PABI=arm64-v8a '-PAPP_NAME=Fermata Custom' -PAPP_ID_SFX=.edersonsousa90
+          mkdir -p dist
+          cp fermata/build/outputs/apk_from_bundle/autoRelease/*.apk dist/Fermata-Custom-arm64.apk
+      - name: Verify APK signature and checksum
+        run: |
+          set -eu
+          verifier="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -n "$verifier"
+          "$verifier" verify --verbose --print-certs dist/Fermata-Custom-arm64.apk
+          cd dist
+          sha256sum Fermata-Custom-arm64.apk > SHA256SUMS.txt
+      - name: Remove signing files
+        if: always()
+        run: rm -f keystore.jks local.properties
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-custom-arm64
+          path: dist/
+          if-no-files-found: error
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-custom-arm64
+          path: dist
+      - name: Create draft release for manual testing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -eu
+          [[ "$TAG" =~ ^custom-v[0-9][a-zA-Z0-9.-]*$ ]]
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "$TAG" --notes "Signed ARM64 build. Publish only after parked compatibility and update tests. Source: $GITHUB_SHA"
