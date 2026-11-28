@@ -246,7 +246,7 @@ public class NavBarMediator extends PrefNavBarMediator
 			if (f instanceof MainActivityFragment) ((MainActivityFragment) f).contributeToNavBarMenu(b);
 
 			b.addItem(R.id.nav_about, R.drawable.about, R.string.about);
-			b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
+			if (!a.isCarActivity()) b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
 			if (BuildConfig.AUTO) b.addItem(R.id.nav_donate, R.drawable.coffee, R.string.donate);
 			b.addItem(R.id.nav_exit, R.drawable.exit, a.isCarActivityNotMirror() ? R.string.restart : R.string.exit);
 		});
@@ -276,7 +276,9 @@ public class NavBarMediator extends PrefNavBarMediator
 			});
 			return true;
 		} else if (itemId == R.id.settings_fragment) {
-			MainActivityDelegate.get(item.getContext()).showFragment(R.id.settings_fragment);
+			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
+			if (a.isCarActivity()) return false;
+			a.showFragment(R.id.settings_fragment);
 			return true;
 		} else if (itemId == R.id.nav_exit) {
 			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
