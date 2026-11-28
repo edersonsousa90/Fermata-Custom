@@ -136,6 +136,17 @@ public class YoutubeAddon extends WebBrowserAddon implements PreferenceStore.Lis
 			o.title = R.string.auto_highest_video_quality;
 			o.visibility = visibility;
 		});
+		set.addListPref(o -> {
+			o.title = me.aap.fermata.R.string.video_scaling;
+			o.subtitle = me.aap.fermata.R.string.string_format;
+			o.formatSubtitle = true;
+			o.visibility = visibility;
+			o.setStringValues(getPreferenceStore(), VIDEO_SCALE, List.of(
+					android.util.Pair.create("contain", ctx.getString(me.aap.fermata.R.string.video_scaling_best)),
+					android.util.Pair.create("cover", ctx.getString(R.string.video_scaling_fill_proportional)),
+					android.util.Pair.create("fill", ctx.getString(me.aap.fermata.R.string.video_scaling_fill)),
+					android.util.Pair.create("none", ctx.getString(me.aap.fermata.R.string.video_scaling_orig))));
+		});
 		set.addBooleanPref(o -> {
 			o.store = getPreferenceStore();
 			o.pref = YT_PLAYER_CONTROLS;
@@ -224,6 +235,10 @@ public class YoutubeAddon extends WebBrowserAddon implements PreferenceStore.Lis
 
 	boolean youtubePlayerControls() {
 		return getPreferenceStore().getBooleanPref(YT_PLAYER_CONTROLS);
+	}
+
+	boolean scaleChanged(List<Pref<?>> prefs) {
+		return prefs.contains(VIDEO_SCALE);
 	}
 
 	boolean autoHighestQualityChanged(List<Pref<?>> prefs) {
