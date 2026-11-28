@@ -44,4 +44,7 @@
     <string name="sponsorblock_cat_filler_sub">Aggressive category; disabled by default.</string>
     <string name="youtube_pause_on_leave">Pause when leaving the screen</string>
     <string name="youtube_pause_on_leave_sub">Pause when Fermata goes off screen and resume when it\'s back. Off: keep playing in the background</string>
+    <string name="custom_web_error_title">Unable to open YouTube</string>
+    <string name="custom_web_error_message">Check your internet connection and try again.</string>
+    <string name="custom_web_retry">Try again</string>
 </resources>
