@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_web_error_title">Não foi possível abrir o YouTube</string>
+    <string name="custom_web_error_message">Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="custom_web_retry">Tentar novamente</string>
+</resources>
