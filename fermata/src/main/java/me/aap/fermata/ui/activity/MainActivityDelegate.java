@@ -329,7 +329,6 @@ public class MainActivityDelegate extends ActivityDelegate
 
 	private void defaultIntent() {
 		if (getActiveFragment() != null) {
-			checkUpdates();
 			return;
 		}
 
@@ -337,7 +336,6 @@ public class MainActivityDelegate extends ActivityDelegate
 			if (addon instanceof FermataFragmentAddon && addon.getAddonId() == R.id.youtube_fragment) {
 				setActiveNavItemId(R.id.youtube_fragment);
 				showFragment(R.id.youtube_fragment);
-				checkUpdates();
 				return;
 			}
 		}
@@ -348,7 +346,6 @@ public class MainActivityDelegate extends ActivityDelegate
 
 			if (addon instanceof FermataFragmentAddon) {
 				showFragment(((FermataFragmentAddon) addon).getFragmentId());
-				checkUpdates();
 				return;
 			}
 		}
@@ -358,7 +355,6 @@ public class MainActivityDelegate extends ActivityDelegate
 				Log.e(fail1, "Last played track not found");
 			}
 			if ((ok == null) || !ok) showFragment(R.id.folders_fragment);
-			checkUpdates();
 		});
 
 		if (!f.isDone() || f.isFailed() || !Boolean.TRUE.equals(f.peek())) {
@@ -367,12 +363,6 @@ public class MainActivityDelegate extends ActivityDelegate
 		}
 	}
 
-	private void checkUpdates() {
-		if (!AUTO) return;
-		if (getAppActivity() instanceof MainActivity a) a.uninstallControl().thenRun(() -> {
-			if (getPrefs().getCheckUpdatesPref()) a.checkUpdates();
-		});
-	}
 
 	@Override
 	protected void setUncaughtExceptionHandler() {
