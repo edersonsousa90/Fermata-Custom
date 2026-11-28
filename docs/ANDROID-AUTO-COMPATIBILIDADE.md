@@ -19,3 +19,21 @@ Testar a integração de mídia por APIs documentadas e vídeo somente em condi�
 - Reconhecimento do aplicativo de mídia pelo host em ambiente de teste suportado.
 - Teste estacionado no veículo, sem alterações na central.
 - Não publicar a versão até confirmar compilação e assinatura.
+
+## Resultado observado na r1 e identificação na r2
+
+A captura do inicializador no telefone mostra dois serviços chamados Fermata Media Service, mas somente o Fermata Auto original como interface principal. Isso é evidência de descoberta de dois serviços de mídia; não prova funcionamento da reprodução nem identifica isoladamente o pacote de cada serviço.
+
+Na r2, o serviço de mídia da variante auto passa a usar o nome Fermata Custom • Áudio e ícone vermelho. O identificador do pacote e a assinatura permanente não mudam. A interface principal continua não validada.
+
+## Teste sem veículo
+
+O Desktop Head Unit (DHU) do SDK Android simula um receptor Android Auto em Windows, Linux ou macOS. Testar a interface de mídia documentada com o telefone conectado ao computador, sem modificar a central do veículo. Conferir a listagem, conexão do MediaBrowserService, estados de reprodução e controles de áudio. O teste real estacionado ainda é necessário.
+
+Referências oficiais:
+- https://developer.android.com/training/cars/testing/dhu
+- https://developer.android.com/training/cars/testing
+- https://developer.android.com/training/cars/parked/video
+- https://developer.android.com/training/cars
+
+A categoria de vídeo não é equivalente à categoria de áudio. A documentação oficial consultada não oferece suporte à interface de streaming de vídeo no Android Auto projetado; o suporte de vídeo estacionado descrito é para Android Automotive OS. Não classificar a interface de vídeo como navegação ou mídia de áudio para tentar contornar essa limitação.
