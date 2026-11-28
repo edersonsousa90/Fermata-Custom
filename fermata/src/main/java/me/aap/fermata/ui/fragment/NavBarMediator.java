@@ -72,7 +72,7 @@ public class NavBarMediator extends PrefNavBarMediator
 
 	@Override
 	protected Collection<NavBarItem> getItems(NavBarView nb) {
-		int max = nb.suggestItemCount() - 1;
+		int max = Math.max(2, nb.suggestItemCount() - 1);
 		Collection<String> names = getLayout(nb);
 		List<NavBarItem> items = new ArrayList<>(names.size());
 		AddonManager amgr = getAddonManager();
@@ -180,7 +180,7 @@ public class NavBarMediator extends PrefNavBarMediator
 	@Override
 	public void itemSelected(View item, int id, ActivityDelegate a) {
 		if (id == R.id.menu) {
-			showMenu(MainActivityDelegate.get(item.getContext()));
+			openPhoneSettings(MainActivityDelegate.get(item.getContext()));
 		} else {
 			super.itemSelected(item, id, a);
 		}
@@ -196,10 +196,19 @@ public class NavBarMediator extends PrefNavBarMediator
 				setExtButton(null, i);
 			}
 
-			showMenu(MainActivityDelegate.get(item.getContext()));
+			openPhoneSettings(MainActivityDelegate.get(item.getContext()));
 			return true;
 		} else {
 			return super.extItemSelected(item);
+		}
+	}
+
+	private void openPhoneSettings(MainActivityDelegate a) {
+		if (a.isCarActivity()) return;
+		if (getAddonManager().hasAddon(R.id.youtube_fragment)) {
+			a.showFragment(R.id.settings_fragment);
+		} else {
+			showMenu(a);
 		}
 	}
 
