@@ -31,11 +31,21 @@ public class YoutubeWebClient extends FermataWebClient {
 	public void onReceivedError(@NonNull WebView view, @NonNull WebResourceRequest request,
 			@NonNull androidx.webkit.WebResourceErrorCompat error) {
 		super.onReceivedError(view, request, error);
-		if (request.isForMainFrame() && retryPanel != null) {
-			retryPanel.setVisibility(android.view.View.VISIBLE);
-			MainActivityDelegate.getActivityDelegate(view.getContext()).onSuccess(
-					a -> a.setContentLoading(me.aap.utils.async.Completed.completedVoid()));
-		}
+		if (request.isForMainFrame()) showRetry(view);
+	}
+
+	@Override
+	public void onReceivedHttpError(WebView view, WebResourceRequest request,
+			android.webkit.WebResourceResponse response) {
+		super.onReceivedHttpError(view, request, response);
+		if (request.isForMainFrame() && response.getStatusCode() >= 500) showRetry(view);
+	}
+
+	private void showRetry(WebView view) {
+		if (retryPanel == null || !retryPanel.isAttachedToWindow()) return;
+		retryPanel.setVisibility(android.view.View.VISIBLE);
+		MainActivityDelegate.getActivityDelegate(view.getContext()).onSuccess(
+				a -> a.setContentLoading(me.aap.utils.async.Completed.completedVoid()));
 	}
 
 	@Override
