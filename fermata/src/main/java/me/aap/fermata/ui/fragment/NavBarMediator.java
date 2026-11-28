@@ -79,6 +79,10 @@ public class NavBarMediator extends PrefNavBarMediator
 		Context ctx = nb.getContext();
 
 		for (String name : names) {
+			if (!"menu".equals(name)) {
+				FermataAddon candidate = amgr.getAddon(name);
+				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
+			}
 			switch (name) {
 				case "folders":
 					items.add(
