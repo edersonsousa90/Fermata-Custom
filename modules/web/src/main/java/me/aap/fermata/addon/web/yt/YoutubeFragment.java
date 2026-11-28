@@ -68,6 +68,14 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			YoutubeWebView webView = a.findViewById(R.id.ytWebView);
 			VideoView videoView = a.findViewById(R.id.ytVideoView);
 			YoutubeWebClient webClient = new YoutubeWebClient();
+			if (!a.isCarActivity()) {
+				View panel = view.findViewById(R.id.ytLoadError);
+				webClient.setRetryPanel(panel);
+				view.findViewById(R.id.ytRetry).setOnClickListener(button -> {
+					panel.setVisibility(View.GONE);
+					webView.reload();
+				});
+			}
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
 			registerListeners(a);
