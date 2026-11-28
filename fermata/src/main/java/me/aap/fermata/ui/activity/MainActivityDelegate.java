@@ -333,6 +333,15 @@ public class MainActivityDelegate extends ActivityDelegate
 			return;
 		}
 
+		for (FermataAddon addon : AddonManager.get().getAddons()) {
+			if (addon instanceof FermataFragmentAddon && addon.getAddonId() == R.id.youtube_fragment) {
+				setActiveNavItemId(R.id.youtube_fragment);
+				showFragment(R.id.youtube_fragment);
+				checkUpdates();
+				return;
+			}
+		}
+
 		String showAddon = getPrefs().getShowAddonOnStartPref();
 		if (showAddon != null) {
 			FermataAddon addon = AddonManager.get().getAddon(showAddon);
