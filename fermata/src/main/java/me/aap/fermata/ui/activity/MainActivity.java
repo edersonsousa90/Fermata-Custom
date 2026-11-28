@@ -14,17 +14,14 @@ import static me.aap.utils.async.Completed.completed;
 import static me.aap.utils.async.Completed.completedNull;
 import static me.aap.utils.async.Completed.completedVoid;
 import static me.aap.utils.async.Completed.failed;
-import static me.aap.utils.misc.MiscUtils.isPackageInstalled;
 import static me.aap.utils.pref.PreferenceStore.Pref.sa;
 import static me.aap.utils.ui.UiUtils.showAlert;
 
 import android.content.Context;
-import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.MotionEvent;
 
 import androidx.activity.OnBackPressedCallback;
@@ -164,16 +161,8 @@ public class MainActivity extends SplitCompatActivityBase
 	}
 
 	public FutureSupplier<?> uninstallControl() {
-		if (!BuildConfig.AUTO) return completedVoid();
-
-		var pkgName = "me.aap.fermata.auto.control.dear.google.why";
-		if (!isPackageInstalled(this, pkgName)) return completedVoid();
-
-		return startActivityForResult(() -> {
-			var i = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + pkgName));
-			i.putExtra(Intent.EXTRA_RETURN_RESULT, true);
-			return i;
-		});
+		// The custom build must not request removal of other Fermata packages.
+		return completedVoid();
 	}
 
 	public void checkUpdates() { checkUpdates(false); }
@@ -268,23 +257,11 @@ public class MainActivity extends SplitCompatActivityBase
 																			Pref<Supplier<String[]>> deletePref) {
 		if (!BuildConfig.AUTO) return completedVoid();
 		try {
-			File tmp;
-			File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-
-			if ((tmp = createTempFile(dir)) == null) {
-				App app = App.get();
-				File cache = app.getExternalCacheDir();
-				if (cache == null) cache = app.getCacheDir();
-				dir = new File(cache, "updates");
-				//noinspection ResultOfMethodCallIgnored
-				dir.mkdirs();
-				if ((tmp = createTempFile(dir)) == null) {
-					App.get()
-							.run(() -> showAlert(this, "Update failed - unable to create a temporary " + "file"
-							));
-					return completedVoid();
-				}
+			File dir = new File(getCacheDir(), "updates");
+			if (!dir.isDirectory() && !dir.mkdirs()) {
+				throw new java.io.IOException("Não foi possível criar a pasta de atualização.");
 			}
+			File tmp = File.createTempFile("Fermata-", ".apk", dir);
 
 			File f = tmp;
 
@@ -296,6 +273,14 @@ public class MainActivity extends SplitCompatActivityBase
 
 			HttpFileDownloader d = createDownloader(getContext(), uri);
 			return d.download(uri, f).then(s -> {
+				try {
+					verifyUpdateApk(f);
+				} catch (Exception ex) {
+					f.delete();
+					Log.e(ex, "Update validation failed");
+					App.get().run(() -> showAlert(this, "Atualização recusada: " + ex.getMessage()));
+					return failed(ex);
+				}
 				Uri u = (SDK_INT >= Build.VERSION_CODES.N) ?
 						FileProvider.getUriForFile(getApplicationContext(), getPackageName() + ".FileProvider",
 								f) : Uri.fromFile(f);
@@ -320,13 +305,22 @@ public class MainActivity extends SplitCompatActivityBase
 		}
 	}
 
-	private static File createTempFile(File dir) {
-		try {
-			if (dir == null) return null;
-			return File.createTempFile("Fermata-", ".apk", dir);
-		} catch (Exception ex) {
-			Log.e(ex, "Failed to create a temporary file in the directory ", dir);
-			return null;
+	@SuppressWarnings("deprecation")
+	private void verifyUpdateApk(File file) throws Exception {
+		android.content.pm.PackageManager pm = getPackageManager();
+		int flags = android.content.pm.PackageManager.GET_SIGNATURES;
+		android.content.pm.PackageInfo installed = pm.getPackageInfo(getPackageName(), flags);
+		android.content.pm.PackageInfo candidate = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+		if (candidate == null || !getPackageName().equals(candidate.packageName)) {
+			throw new SecurityException("Pacote incompatível ou APK inválido.");
 		}
+		if (installed.signatures == null || installed.signatures.length == 0 ||
+				candidate.signatures == null || !new java.util.HashSet<>(Arrays.asList(installed.signatures))
+				.equals(new java.util.HashSet<>(Arrays.asList(candidate.signatures)))) {
+			throw new SecurityException("A assinatura não corresponde à versão instalada.");
+		}
+		long current = SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+		long next = SDK_INT >= 28 ? candidate.getLongVersionCode() : candidate.versionCode;
+		if (next <= current) throw new SecurityException("A versão não é mais recente.");
 	}
 }
