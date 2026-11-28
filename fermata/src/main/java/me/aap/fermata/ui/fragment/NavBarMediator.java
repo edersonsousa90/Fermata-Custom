@@ -241,6 +241,8 @@ public class NavBarMediator extends PrefNavBarMediator
 		menu.show(b -> {
 			b.setSelectionHandler(this);
 
+			if (BuildConfig.AUTO) b.addItem(android.R.id.button1, R.drawable.notification, R.string.update);
+
 			if (a.hasCurrent())
 				b.addItem(R.id.nav_got_to_current, R.drawable.go_to_current, R.string.got_to_current);
 
@@ -257,7 +259,15 @@ public class NavBarMediator extends PrefNavBarMediator
 	@Override
 	public boolean menuItemSelected(OverlayMenuItem item) {
 		int itemId = item.getItemId();
-		if (itemId == R.id.nav_got_to_current) {
+		if (itemId == android.R.id.button1) {
+			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
+			if (a.isCarActivity()) return false;
+			if (a.getAppActivity() instanceof me.aap.fermata.ui.activity.MainActivity phone) {
+				phone.checkUpdates();
+				return true;
+			}
+			return false;
+		} else if (itemId == R.id.nav_got_to_current) {
 			MainActivityDelegate.get(item.getContext()).goToCurrent();
 			return true;
 		} else if (itemId == R.id.nav_about) {
