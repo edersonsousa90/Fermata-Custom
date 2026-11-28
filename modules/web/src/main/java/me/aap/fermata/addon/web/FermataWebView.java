@@ -139,6 +139,7 @@ public class FermataWebView extends WebView
 	@Override
 	protected void onConfigurationChanged(Configuration newConfig) {
 		super.onConfigurationChanged(newConfig);
+		if (addon != null && addon.isAutoDark()) setForceDark(addon, false);
 		FermataChromeClient c = getWebChromeClient();
 		if ((c != null) && c.isFullScreen()) getActivity().onSuccess(a -> c.setFullScreen(a, true));
 	}
