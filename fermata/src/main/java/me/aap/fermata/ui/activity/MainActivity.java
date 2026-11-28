@@ -122,6 +122,8 @@ public class MainActivity extends SplitCompatActivityBase
 	protected void onResume() {
 		super.onResume();
 		activeInstance = this;
+		if (BuildConfig.AUTO && !FermataApplication.get().isMirroringMode() &&
+				MainActivityPrefs.get().getCheckUpdatesPref()) checkUpdates(false);
 	}
 
 	@Override
@@ -177,8 +179,14 @@ public class MainActivity extends SplitCompatActivityBase
 		if (delete.length != 0) {
 			App.get().getScheduler().schedule(() -> {
 				for (String f : delete) {
-					//noinspection ResultOfMethodCallIgnored
-					new File(f).delete();
+					try {
+						File dir = new File(getCacheDir(), "updates").getCanonicalFile();
+						File apk = new File(f).getCanonicalFile();
+						if (dir.equals(apk.getParentFile()) && apk.getName().startsWith("Fermata-")
+								&& apk.getName().endsWith(".apk")) apk.delete();
+					} catch (java.io.IOException ex) {
+						Log.e(ex, "Update cache cleanup failed");
+					}
 				}
 
 				synchronized (this) {
