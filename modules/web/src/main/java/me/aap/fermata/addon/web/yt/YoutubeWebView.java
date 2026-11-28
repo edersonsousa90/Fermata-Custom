@@ -94,6 +94,8 @@ public class YoutubeWebView extends FermataWebView {
 			else clearHighestVideoQuality();
 		}
 
+		if (getAddon().scaleChanged(prefs)) applyScale(getAddon().getScale());
+
 		if (YoutubeSponsorBlock.isPreferenceChanged(prefs)) injectSponsorBlock();
 	}
 
@@ -576,6 +578,10 @@ public class YoutubeWebView extends FermataWebView {
 
 	void setScale(YoutubeAddon.VideoScale scale) {
 		getAddon().setScale(scale);
+		applyScale(scale);
+	}
+
+	private void applyScale(YoutubeAddon.VideoScale scale) {
 		String p = scale.prefName();
 		loadUrl("javascript:" +
 				"document.querySelectorAll('video')" +
