@@ -79,6 +79,8 @@ public class NavBarMediator extends PrefNavBarMediator
 		Context ctx = nb.getContext();
 
 		for (String name : names) {
+			if ("menu".equals(name) && MainActivityDelegate.get(ctx).isCarActivity()) continue;
+			if (!"menu".equals(name) && !MainActivityDelegate.get(ctx).isCarActivity() && amgr.hasAddon(R.id.youtube_fragment)) continue;
 			if (!"menu".equals(name)) {
 				FermataAddon candidate = amgr.getAddon(name);
 				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
@@ -99,7 +101,7 @@ public class NavBarMediator extends PrefNavBarMediator
 							items.size() < max));
 					continue;
 				case "menu":
-					items.add(create(ctx, R.id.menu, me.aap.utils.R.drawable.menu, R.string.menu,
+					items.add(create(ctx, R.id.menu, R.drawable.settings, R.string.settings,
 							items.size() < max));
 					continue;
 			}
@@ -235,9 +237,12 @@ public class NavBarMediator extends PrefNavBarMediator
 	}
 
 	public void showMenu(MainActivityDelegate a) {
+		if (a.isCarActivity()) return;
 		OverlayMenu menu = a.findViewById(R.id.nav_menu_view);
 		menu.show(b -> {
 			b.setSelectionHandler(this);
+
+			if (BuildConfig.AUTO) b.addItem(android.R.id.button1, R.drawable.notification, R.string.update);
 
 			if (a.hasCurrent())
 				b.addItem(R.id.nav_got_to_current, R.drawable.go_to_current, R.string.got_to_current);
@@ -246,8 +251,8 @@ public class NavBarMediator extends PrefNavBarMediator
 			if (f instanceof MainActivityFragment) ((MainActivityFragment) f).contributeToNavBarMenu(b);
 
 			b.addItem(R.id.nav_about, R.drawable.about, R.string.about);
-			b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
-			if (BuildConfig.AUTO) b.addItem(R.id.nav_donate, R.drawable.coffee, R.string.donate);
+			if (!a.isCarActivity()) b.addItem(R.id.settings_fragment, R.drawable.settings, R.string.settings);
+			
 			b.addItem(R.id.nav_exit, R.drawable.exit, a.isCarActivityNotMirror() ? R.string.restart : R.string.exit);
 		});
 	}
@@ -255,7 +260,15 @@ public class NavBarMediator extends PrefNavBarMediator
 	@Override
 	public boolean menuItemSelected(OverlayMenuItem item) {
 		int itemId = item.getItemId();
-		if (itemId == R.id.nav_got_to_current) {
+		if (itemId == android.R.id.button1) {
+			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
+			if (a.isCarActivity()) return false;
+			if (a.getAppActivity() instanceof me.aap.fermata.ui.activity.MainActivity phone) {
+				phone.checkUpdates(true);
+				return true;
+			}
+			return false;
+		} else if (itemId == R.id.nav_got_to_current) {
 			MainActivityDelegate.get(item.getContext()).goToCurrent();
 			return true;
 		} else if (itemId == R.id.nav_about) {
@@ -276,7 +289,9 @@ public class NavBarMediator extends PrefNavBarMediator
 			});
 			return true;
 		} else if (itemId == R.id.settings_fragment) {
-			MainActivityDelegate.get(item.getContext()).showFragment(R.id.settings_fragment);
+			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());
+			if (a.isCarActivity()) return false;
+			a.showFragment(R.id.settings_fragment);
 			return true;
 		} else if (itemId == R.id.nav_exit) {
 			MainActivityDelegate a = MainActivityDelegate.get(item.getContext());

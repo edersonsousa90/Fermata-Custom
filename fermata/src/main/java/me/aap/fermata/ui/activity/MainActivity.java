@@ -14,17 +14,14 @@ import static me.aap.utils.async.Completed.completed;
 import static me.aap.utils.async.Completed.completedNull;
 import static me.aap.utils.async.Completed.completedVoid;
 import static me.aap.utils.async.Completed.failed;
-import static me.aap.utils.misc.MiscUtils.isPackageInstalled;
 import static me.aap.utils.pref.PreferenceStore.Pref.sa;
 import static me.aap.utils.ui.UiUtils.showAlert;
 
 import android.content.Context;
-import android.content.Intent;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.view.MotionEvent;
 
 import androidx.activity.OnBackPressedCallback;
@@ -164,20 +161,14 @@ public class MainActivity extends SplitCompatActivityBase
 	}
 
 	public FutureSupplier<?> uninstallControl() {
-		if (!BuildConfig.AUTO) return completedVoid();
-
-		var pkgName = "me.aap.fermata.auto.control.dear.google.why";
-		if (!isPackageInstalled(this, pkgName)) return completedVoid();
-
-		return startActivityForResult(() -> {
-			var i = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + pkgName));
-			i.putExtra(Intent.EXTRA_RETURN_RESULT, true);
-			return i;
-		});
+		// The custom build must not request removal of other Fermata packages.
+		return completedVoid();
 	}
 
-	public void checkUpdates() {
-		if (!BuildConfig.AUTO) return;
+	public void checkUpdates() { checkUpdates(false); }
+
+	public void checkUpdates(boolean manual) {
+		if (!BuildConfig.AUTO || FermataApplication.get().isMirroringMode()) return;
 
 		PreferenceStore ps = FermataApplication.get().getPreferenceStore();
 		Pref<Supplier<String[]>> deletePref = sa("DELETE_ON_STARTUP", new String[0]);
@@ -199,7 +190,7 @@ public class MainActivity extends SplitCompatActivityBase
 			}, 1, MINUTES);
 		}
 
-		String reqUrl = "https://api.github.com/repos/AndreyPavlenko/Fermata/releases/latest";
+		String reqUrl = "https://api.github.com/repos/edersonsousa90/Fermata-Custom/releases/latest";
 		HttpConnection.connect(o -> o.url(reqUrl), (resp, err) -> {
 			if (err != null) {
 				Log.e(err, "Failed to check updates");
@@ -215,12 +206,15 @@ public class MainActivity extends SplitCompatActivityBase
 				try {
 					JSONObject json = new JSONObject(TextUtils.toString(p, UTF_8));
 					String tag = json.getString("tag_name");
-					String[] res = new String[2];
+					if (!tag.matches("custom-v[0-9]+\\.[0-9]+\\.[0-9]+-r[0-9]+")) return completedNull();
+					String releaseVersion = tag.substring(8);
+					String[] res = new String[3];
+					res[2] = json.optString("body", "");
 					res[0] = tag;
 					int idx = tag.indexOf('(');
 					if (idx != -1) tag = tag.substring(0, idx);
 
-					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, tag.trim()) < 0) {
+					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, releaseVersion) < 0) {
 						Log.i("New version is available: ", res[0]);
 						JSONArray assets = json.getJSONArray("assets");
 						String ext = "armeabi".equals(Build.SUPPORTED_ABIS[0]) ? "-arm.apk" : "-arm64.apk";
@@ -228,7 +222,10 @@ public class MainActivity extends SplitCompatActivityBase
 						for (int i = 0, n = assets.length(); i < n; i++) {
 							JSONObject asset = assets.getJSONObject(i);
 							String name = asset.getString("name");
-							if (name.endsWith(ext)) res[1] = asset.getString("browser_download_url");
+							if (name.equals("Fermata-Custom" + ext)) {
+								String url = asset.getString("browser_download_url");
+								if (url.startsWith("https://github.com/edersonsousa90/Fermata-Custom/releases/download/")) res[1] = url;
+							}
 						}
 
 						return (res[1] != null) ? completed(res) : completedNull();
@@ -241,9 +238,13 @@ public class MainActivity extends SplitCompatActivityBase
 					return failed(ex);
 				}
 			}).main().onSuccess(res -> {
-				if (res == null) return;
+				if (activeInstance != this || isFinishing() || FermataApplication.get().isMirroringMode()) return;
+				if (res == null) {
+					if (manual) showAlert(this, "Nenhuma atualização disponível.");
+					return;
+				}
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
-								getString(R.string.update_question, res[0]),
+								getString(R.string.update_question, res[0]) + (res[2].isEmpty() ? "" : "\n\n" + res[2]),
 								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
 						.onSuccess(r -> update(res[1], ps, deletePref));
 			});
@@ -256,23 +257,11 @@ public class MainActivity extends SplitCompatActivityBase
 																			Pref<Supplier<String[]>> deletePref) {
 		if (!BuildConfig.AUTO) return completedVoid();
 		try {
-			File tmp;
-			File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-
-			if ((tmp = createTempFile(dir)) == null) {
-				App app = App.get();
-				File cache = app.getExternalCacheDir();
-				if (cache == null) cache = app.getCacheDir();
-				dir = new File(cache, "updates");
-				//noinspection ResultOfMethodCallIgnored
-				dir.mkdirs();
-				if ((tmp = createTempFile(dir)) == null) {
-					App.get()
-							.run(() -> showAlert(this, "Update failed - unable to create a temporary " + "file"
-							));
-					return completedVoid();
-				}
+			File dir = new File(getCacheDir(), "updates");
+			if (!dir.isDirectory() && !dir.mkdirs()) {
+				throw new java.io.IOException("Não foi possível criar a pasta de atualização.");
 			}
+			File tmp = File.createTempFile("Fermata-", ".apk", dir);
 
 			File f = tmp;
 
@@ -284,6 +273,14 @@ public class MainActivity extends SplitCompatActivityBase
 
 			HttpFileDownloader d = createDownloader(getContext(), uri);
 			return d.download(uri, f).then(s -> {
+				try {
+					verifyUpdateApk(f);
+				} catch (Exception ex) {
+					f.delete();
+					Log.e(ex, "Update validation failed");
+					App.get().run(() -> showAlert(this, "Atualização recusada: " + ex.getMessage()));
+					return failed(ex);
+				}
 				Uri u = (SDK_INT >= Build.VERSION_CODES.N) ?
 						FileProvider.getUriForFile(getApplicationContext(), getPackageName() + ".FileProvider",
 								f) : Uri.fromFile(f);
@@ -308,13 +305,22 @@ public class MainActivity extends SplitCompatActivityBase
 		}
 	}
 
-	private static File createTempFile(File dir) {
-		try {
-			if (dir == null) return null;
-			return File.createTempFile("Fermata-", ".apk", dir);
-		} catch (Exception ex) {
-			Log.e(ex, "Failed to create a temporary file in the directory ", dir);
-			return null;
+	@SuppressWarnings("deprecation")
+	private void verifyUpdateApk(File file) throws Exception {
+		android.content.pm.PackageManager pm = getPackageManager();
+		int flags = android.content.pm.PackageManager.GET_SIGNATURES;
+		android.content.pm.PackageInfo installed = pm.getPackageInfo(getPackageName(), flags);
+		android.content.pm.PackageInfo candidate = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+		if (candidate == null || !getPackageName().equals(candidate.packageName)) {
+			throw new SecurityException("Pacote incompatível ou APK inválido.");
 		}
+		if (installed.signatures == null || installed.signatures.length == 0 ||
+				candidate.signatures == null || !new java.util.HashSet<>(Arrays.asList(installed.signatures))
+				.equals(new java.util.HashSet<>(Arrays.asList(candidate.signatures)))) {
+			throw new SecurityException("A assinatura não corresponde à versão instalada.");
+		}
+		long current = SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+		long next = SDK_INT >= 28 ? candidate.getLongVersionCode() : candidate.versionCode;
+		if (next <= current) throw new SecurityException("A versão não é mais recente.");
 	}
 }

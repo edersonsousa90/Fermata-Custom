@@ -184,6 +184,13 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 	}
 
 	@Override
+	public me.aap.utils.ui.view.FloatingButton.Mediator getFloatingButtonMediator() {
+		// Keep the car's existing back control; Android provides Back on the phone.
+		MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(requireContext()).peek();
+		return (a == null || a.isCarActivity()) ? super.getFloatingButtonMediator() : null;
+	}
+
+	@Override
 	public ToolBarView.Mediator getToolBarMediator() {
 		return ToolBarView.Mediator.Invisible.instance;
 	}
