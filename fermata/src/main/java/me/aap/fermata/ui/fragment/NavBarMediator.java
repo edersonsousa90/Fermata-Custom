@@ -78,10 +78,11 @@ public class NavBarMediator extends PrefNavBarMediator
 		AddonManager amgr = getAddonManager();
 		Context ctx = nb.getContext();
 
+		boolean car = MainActivityDelegate.get(ctx).isCarActivity();
+		boolean youtubeReady = amgr.hasAddon(R.id.youtube_fragment);
 		for (String name : names) {
-			if ("menu".equals(name) && MainActivityDelegate.get(ctx).isCarActivity()) continue;
-			if (!"menu".equals(name) && !MainActivityDelegate.get(ctx).isCarActivity() && amgr.hasAddon(R.id.youtube_fragment)) continue;
-			if (!"menu".equals(name)) {
+			if ("menu".equals(name) && car) continue;
+			if (youtubeReady && !"menu".equals(name)) {
 				FermataAddon candidate = amgr.getAddon(name);
 				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
 			}
@@ -120,7 +121,7 @@ public class NavBarMediator extends PrefNavBarMediator
 
 	@Override
 	protected boolean canSwap(NavBarView nb) {
-		return true;
+		return !getAddonManager().hasAddon(R.id.youtube_fragment);
 	}
 
 	@Override
