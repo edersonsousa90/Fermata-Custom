@@ -257,7 +257,7 @@ public class MainActivity extends SplitCompatActivityBase
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
 								getString(R.string.update_question, res[0]) + (res[2].isEmpty() ? "" : "\n\n" + res[2]),
 								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
-						.onSuccess(r -> { if (Boolean.TRUE.equals(r)) update(res[1], ps, deletePref); });
+						.onSuccess(r -> update(res[1], ps, deletePref));
 			});
 
 			return completedVoid();
