@@ -3,4 +3,7 @@
     <string name="custom_web_error_title">Não foi possível abrir o YouTube</string>
     <string name="custom_web_error_message">Verifique sua conexão com a internet e tente novamente.</string>
     <string name="custom_web_retry">Tentar novamente</string>
+    <string name="resume_last_video">Continuar último vídeo na central</string>
+    <string name="resume_last_video_sub">Restaura o último vídeo em pausa na central. Uma nova abertura no celular começa na página inicial.</string>
+    <string name="resume_last_video_within">Na central, somente se interrompido há</string>
 </resources>
