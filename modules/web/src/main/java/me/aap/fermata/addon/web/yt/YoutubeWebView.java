@@ -224,7 +224,7 @@ public class YoutubeWebView extends FermataWebView {
 				// Muted autoplay previews in the feeds reuse the player, they are not user playback.
 				// The video pages are the same as in isVideoUrl(): keep the two in sync.
 				"function isPreview(v) {\n" +
-				"  return v.muted && !/^\\/(watch|shorts|live|embed)/.test(location.pathname);\n" +
+				"  return (" + !MainActivityDelegate.get(getContext()).isCarActivity() + " || v.muted) && !/^\\/(watch|shorts|live|embed)(\\/|$)/.test(location.pathname);\n" +
 				"}\n" +
 				"function videoEvent(v, e) {\n" +
 				"  if (isPreview(v)) {\n" +
