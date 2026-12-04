@@ -78,10 +78,14 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			}
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
+			if (!a.isCarActivity()) {
+				// Opening the feed must not start the first recommended video.
+				webView.getSettings().setMediaPlaybackRequiresUserGesture(true);
+			}
 			registerListeners(a);
 			YoutubeWebView.Video v = (state != null) ? new YoutubeWebView.Video(url, pos, !pause) :
 					a.isCarActivity() ? YoutubeWebView.takeOverVideo(a.getMediaSessionCallback(), webView) : null;
-			if ((v == null) && (state == null)) {
+			if ((v == null) && (state == null) && a.isCarActivity()) {
 				// Fresh start, e.g. the process was killed after Android Auto disconnected
 				v = addon.getLastVideo(a.isCarActivity());
 				if (v != null) {
@@ -182,7 +186,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			if (chrome == null) return;
 
 			// Only while on screen: off screen, full screen would hide the page and pause the video
-			if (isResumed() && !DEFAULT_URLS.contains(getUrl())) chrome.enterFullScreen();
+			if (isResumed() && YoutubeUrls.isVideoUrl(getUrl())) chrome.enterFullScreen();
 		} else if (YoutubeMediaEngine.isYoutubeItem(oldItem)) {
 			FermataWebView v = getWebView();
 			if (v == null) return;
