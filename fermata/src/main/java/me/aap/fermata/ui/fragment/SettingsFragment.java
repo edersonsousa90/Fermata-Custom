@@ -293,6 +293,11 @@ public class SettingsFragment extends MainActivityFragment
 	}
 
 	private PreferenceViewAdapter createAdapter(MainActivityDelegate a) {
+		if (BuildConfig.AUTO && !a.isCarActivity()) {
+			for (FermataAddon addon : FermataApplication.get().getAddonManager().getAddons()) {
+				if (addon.getAddonId() == R.id.youtube_fragment) return createCustomAdapter(a, addon);
+			}
+		}
 		MediaLibPrefs mediaPrefs = a.getMediaServiceBinder().getLib().getPrefs();
 		int[] timeUnits =
 				new int[]{R.string.time_unit_second, R.string.time_unit_minute,
@@ -700,6 +705,69 @@ public class SettingsFragment extends MainActivityFragment
 		}
 
 		return new PreferenceViewAdapter(set) {
+			@Override
+			public void setPreferenceSet(PreferenceSet set) {
+				super.setPreferenceSet(set);
+				a.fireBroadcastEvent(FRAGMENT_CONTENT_CHANGED);
+			}
+		};
+	}
+
+	private PreferenceViewAdapter createCustomAdapter(MainActivityDelegate a, FermataAddon youtube) {
+		PreferenceSet root = new PreferenceSet();
+		PreferenceStore store = FermataApplication.get().getPreferenceStore();
+		PreferenceSet yt = root.subSet(o -> {
+			o.title = youtube.getInfo().addonName;
+			o.icon = R.drawable.youtube;
+			o.subtitle = R.string.custom_youtube_description;
+		});
+		youtube.contributeSettings(a.getContext(), store, yt,
+				PrefCondition.create(store, youtube.getInfo().enabledPref));
+
+		PreferenceSet appearance = root.subSet(o -> {
+			o.title = R.string.interface_prefs;
+			o.icon = R.drawable.settings;
+			o.subtitle = R.string.custom_interface_description;
+		});
+		addAAInterface(a, appearance.subSet(o -> o.title = R.string.interface_prefs_aa));
+		addInterface(a, appearance, MainActivityPrefs.THEME_MAIN, MainActivityPrefs.HIDE_BARS,
+				MainActivityPrefs.FULLSCREEN, MainActivityPrefs.SHOW_PG_UP_DOWN, null,
+				MainActivityPrefs.NAV_BAR_POS, MainActivityPrefs.NAV_BAR_SIZE,
+				MainActivityPrefs.TOOL_BAR_SIZE, MainActivityPrefs.CONTROL_PANEL_SIZE,
+				MainActivityPrefs.TEXT_ICON_SIZE);
+
+		PreferenceSet system = root.subSet(o -> {
+			o.title = R.string.custom_system;
+			o.icon = R.drawable.about;
+			o.subtitle = R.string.custom_system_description;
+		});
+		system.addBooleanPref(o -> {
+			o.store = a.getPrefs();
+			o.pref = MainActivityPrefs.CHECK_UPDATES;
+			o.title = R.string.check_updates;
+		});
+		system.addButton(o -> {
+			o.title = R.string.custom_check_now;
+			o.icon = R.drawable.refresh;
+			o.onClick = () -> {
+				if (a.getAppActivity() instanceof me.aap.fermata.ui.activity.MainActivity phone)
+					phone.checkUpdates(true);
+			};
+		});
+		system.addButton(o -> {
+			o.title = R.string.export_prefs;
+			o.onClick = () -> exportPrefs(a);
+		});
+		system.addButton(o -> {
+			o.title = R.string.import_prefs;
+			o.onClick = () -> importPrefs(a);
+		});
+		system.addButton(o -> {
+			o.ctitle = a.getContext().getString(R.string.custom_installed_version, BuildConfig.VERSION_NAME);
+			o.icon = R.drawable.about;
+			o.onClick = () -> showAlert(a.getContext(), "Fermata Custom " + BuildConfig.VERSION_NAME);
+		});
+		return new PreferenceViewAdapter(root) {
 			@Override
 			public void setPreferenceSet(PreferenceSet set) {
 				super.setPreferenceSet(set);

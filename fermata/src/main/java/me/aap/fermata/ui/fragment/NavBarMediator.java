@@ -72,16 +72,17 @@ public class NavBarMediator extends PrefNavBarMediator
 
 	@Override
 	protected Collection<NavBarItem> getItems(NavBarView nb) {
-		int max = nb.suggestItemCount() - 1;
+		int max = Math.max(2, nb.suggestItemCount() - 1);
 		Collection<String> names = getLayout(nb);
 		List<NavBarItem> items = new ArrayList<>(names.size());
 		AddonManager amgr = getAddonManager();
 		Context ctx = nb.getContext();
 
+		boolean car = MainActivityDelegate.get(ctx).isCarActivity();
+		boolean youtubeReady = amgr.hasAddon(R.id.youtube_fragment);
 		for (String name : names) {
-			if ("menu".equals(name) && MainActivityDelegate.get(ctx).isCarActivity()) continue;
-			if (!"menu".equals(name) && !MainActivityDelegate.get(ctx).isCarActivity() && amgr.hasAddon(R.id.youtube_fragment)) continue;
-			if (!"menu".equals(name)) {
+			if ("menu".equals(name) && car) continue;
+			if (youtubeReady && !"menu".equals(name)) {
 				FermataAddon candidate = amgr.getAddon(name);
 				if (candidate == null || candidate.getAddonId() != R.id.youtube_fragment) continue;
 			}
@@ -120,7 +121,7 @@ public class NavBarMediator extends PrefNavBarMediator
 
 	@Override
 	protected boolean canSwap(NavBarView nb) {
-		return true;
+		return !getAddonManager().hasAddon(R.id.youtube_fragment);
 	}
 
 	@Override
@@ -179,7 +180,7 @@ public class NavBarMediator extends PrefNavBarMediator
 	@Override
 	public void itemSelected(View item, int id, ActivityDelegate a) {
 		if (id == R.id.menu) {
-			showMenu(MainActivityDelegate.get(item.getContext()));
+			openPhoneSettings(MainActivityDelegate.get(item.getContext()));
 		} else {
 			super.itemSelected(item, id, a);
 		}
@@ -195,10 +196,19 @@ public class NavBarMediator extends PrefNavBarMediator
 				setExtButton(null, i);
 			}
 
-			showMenu(MainActivityDelegate.get(item.getContext()));
+			openPhoneSettings(MainActivityDelegate.get(item.getContext()));
 			return true;
 		} else {
 			return super.extItemSelected(item);
+		}
+	}
+
+	private void openPhoneSettings(MainActivityDelegate a) {
+		if (a.isCarActivity()) return;
+		if (getAddonManager().hasAddon(R.id.youtube_fragment)) {
+			a.showFragment(R.id.settings_fragment);
+		} else {
+			showMenu(a);
 		}
 	}
 

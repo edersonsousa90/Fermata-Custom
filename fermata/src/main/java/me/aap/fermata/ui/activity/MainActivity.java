@@ -122,6 +122,8 @@ public class MainActivity extends SplitCompatActivityBase
 	protected void onResume() {
 		super.onResume();
 		activeInstance = this;
+		if (BuildConfig.AUTO && !FermataApplication.get().isMirroringMode() &&
+				MainActivityPrefs.get().getCheckUpdatesPref()) checkUpdates(false);
 	}
 
 	@Override
@@ -177,8 +179,14 @@ public class MainActivity extends SplitCompatActivityBase
 		if (delete.length != 0) {
 			App.get().getScheduler().schedule(() -> {
 				for (String f : delete) {
-					//noinspection ResultOfMethodCallIgnored
-					new File(f).delete();
+					try {
+						File dir = new File(getCacheDir(), "updates").getCanonicalFile();
+						File apk = new File(f).getCanonicalFile();
+						if (dir.equals(apk.getParentFile()) && apk.getName().startsWith("Fermata-")
+								&& apk.getName().endsWith(".apk")) apk.delete();
+					} catch (java.io.IOException ex) {
+						Log.e(ex, "Update cache cleanup failed");
+					}
 				}
 
 				synchronized (this) {
@@ -191,65 +199,74 @@ public class MainActivity extends SplitCompatActivityBase
 		}
 
 		String reqUrl = "https://api.github.com/repos/edersonsousa90/Fermata-Custom/releases/latest";
-		HttpConnection.connect(o -> o.url(reqUrl), (resp, err) -> {
+		HttpConnection.connect(o -> {
+			o.url(reqUrl);
+			o.userAgent = "Fermata-Custom";
+			o.responseTimeout = 30;
+		}, (resp, err) -> {
 			if (err != null) {
 				Log.e(err, "Failed to check updates");
+				if (manual) showUpdateMessage("Não foi possível consultar as atualizações. Verifique a conexão.");
 				return failed(err);
 			}
 
 			resp.getPayload((p, perr) -> {
-				if (perr != null) {
-					Log.e(perr, "Failed to read response");
-					return completedNull();
+				if (perr != null) return failed(perr);
+				if (resp.getStatusCode() == 404) return completedNull();
+				if (resp.getStatusCode() != 200) {
+					return failed(new java.io.IOException("GitHub HTTP " + resp.getStatusCode()));
 				}
 
 				try {
 					JSONObject json = new JSONObject(TextUtils.toString(p, UTF_8));
 					String tag = json.getString("tag_name");
-					if (!tag.matches("custom-v[0-9]+\\.[0-9]+\\.[0-9]+-r[0-9]+")) return completedNull();
+					if (!tag.matches("custom-v[0-9]+\\.[0-9]+\\.[0-9]+-r[0-9]+") ||
+							json.optBoolean("draft") || json.optBoolean("prerelease")) return completedNull();
 					String releaseVersion = tag.substring(8);
-					String[] res = new String[3];
-					res[2] = json.optString("body", "");
-					res[0] = tag;
-					int idx = tag.indexOf('(');
-					if (idx != -1) tag = tag.substring(0, idx);
-
-					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, releaseVersion) < 0) {
-						Log.i("New version is available: ", res[0]);
-						JSONArray assets = json.getJSONArray("assets");
-						String ext = "armeabi".equals(Build.SUPPORTED_ABIS[0]) ? "-arm.apk" : "-arm64.apk";
-
-						for (int i = 0, n = assets.length(); i < n; i++) {
-							JSONObject asset = assets.getJSONObject(i);
-							String name = asset.getString("name");
-							if (name.equals("Fermata-Custom" + ext)) {
-								String url = asset.getString("browser_download_url");
-								if (url.startsWith("https://github.com/edersonsousa90/Fermata-Custom/releases/download/")) res[1] = url;
-							}
-						}
-
-						return (res[1] != null) ? completed(res) : completedNull();
-					} else {
-						Log.i("The latest release version - ", res[0], ". Application is up to date");
+					if (NaturalOrderComparator.compareNatural(BuildConfig.VERSION_NAME, releaseVersion) >= 0)
 						return completedNull();
+
+					boolean arm64 = java.util.Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");
+					if (!arm64) return failed(new java.io.IOException("Nenhum APK disponível para esta arquitetura."));
+					JSONArray assets = json.getJSONArray("assets");
+					String expectedUrl = "https://github.com/edersonsousa90/Fermata-Custom/releases/download/"
+							+ tag + "/Fermata-Custom-arm64.apk";
+					for (int i = 0; i < assets.length(); i++) {
+						JSONObject asset = assets.getJSONObject(i);
+						if ("Fermata-Custom-arm64.apk".equals(asset.optString("name")) &&
+								expectedUrl.equals(asset.optString("browser_download_url"))) {
+							return completed(new String[]{tag, expectedUrl, json.optString("body", "")});
+						}
 					}
+					return failed(new java.io.IOException("APK ARM64 ausente no lançamento."));
 				} catch (Exception ex) {
-					Log.e(ex, "Failed to parse response");
 					return failed(ex);
 				}
 			}).main().onSuccess(res -> {
-				if (activeInstance != this || isFinishing() || FermataApplication.get().isMirroringMode()) return;
+				if (!canShowUpdateMessage()) return;
 				if (res == null) {
 					if (manual) showAlert(this, "Nenhuma atualização disponível.");
 					return;
 				}
 				UiUtils.showQuestion(getContext(), getString(R.string.update),
-								getString(R.string.update_question, res[0]) + (res[2].isEmpty() ? "" : "\n\n" + res[2]),
-								AppCompatResources.getDrawable(getContext(), R.drawable.notification))
-						.onSuccess(r -> update(res[1], ps, deletePref));
+						getString(R.string.update_question, res[0]) + (res[2].isEmpty() ? "" : "\n\n" + res[2]),
+						AppCompatResources.getDrawable(getContext(), R.drawable.notification))
+						.onSuccess(v -> update(res[1], ps, deletePref));
+			}).onFailure(failure -> {
+				Log.e(failure, "Failed to check updates");
+				if (manual) showUpdateMessage("Não foi possível consultar as atualizações. " + failure.getLocalizedMessage());
 			});
-
 			return completedVoid();
+		});
+	}
+
+	private boolean canShowUpdateMessage() {
+		return activeInstance == this && !isFinishing() && !FermataApplication.get().isMirroringMode();
+	}
+
+	private void showUpdateMessage(String message) {
+		App.get().run(() -> {
+			if (canShowUpdateMessage()) showAlert(this, message);
 		});
 	}
 

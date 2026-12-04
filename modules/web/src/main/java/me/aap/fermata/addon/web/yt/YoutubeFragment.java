@@ -68,6 +68,14 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			YoutubeWebView webView = a.findViewById(R.id.ytWebView);
 			VideoView videoView = a.findViewById(R.id.ytVideoView);
 			YoutubeWebClient webClient = new YoutubeWebClient();
+			if (!a.isCarActivity()) {
+				View panel = view.findViewById(R.id.ytLoadError);
+				webClient.setRetryPanel(panel);
+				view.findViewById(R.id.ytRetry).setOnClickListener(button -> {
+					panel.setVisibility(View.GONE);
+					webView.reload();
+				});
+			}
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
 			registerListeners(a);
@@ -183,11 +191,28 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 		}
 	}
 
+	private static final me.aap.utils.ui.view.FloatingButton.Mediator PHONE_BACK =
+			new me.aap.utils.ui.view.FloatingButton.Mediator.Back() {
+				@Override
+				public void enable(me.aap.utils.ui.view.FloatingButton fb,
+						me.aap.utils.ui.fragment.ActivityFragment fragment) {
+					me.aap.utils.ui.view.FloatingButton.Mediator.Back.super.enable(fb, fragment);
+					fb.setVisibility(View.GONE);
+				}
+
+				@Override
+				public void disable(me.aap.utils.ui.view.FloatingButton fb) {
+					me.aap.utils.ui.view.FloatingButton.Mediator.Back.super.disable(fb);
+					fb.setVisibility(View.VISIBLE);
+				}
+			};
+
 	@Override
 	public me.aap.utils.ui.view.FloatingButton.Mediator getFloatingButtonMediator() {
-		// Keep the car's existing back control; Android provides Back on the phone.
 		MainActivityDelegate a = MainActivityDelegate.getActivityDelegate(requireContext()).peek();
-		return (a == null || a.isCarActivity()) ? super.getFloatingButtonMediator() : null;
+		// No floating overlay over YouTube navigation on phone. Retain a working
+		// back action if another video control temporarily exposes the button.
+		return (a == null || a.isCarActivity()) ? super.getFloatingButtonMediator() : PHONE_BACK;
 	}
 
 	@Override
