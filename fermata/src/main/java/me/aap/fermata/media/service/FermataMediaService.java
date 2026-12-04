@@ -90,6 +90,11 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	private static final String INTENT_FAVORITE_REMOVE = "me.aap.fermata.action.favorite.remove";
 	private static final String EXTRA_MEDIA_SEARCH_SUPPORTED =
 			"android.media.browse.SEARCH_SUPPORTED";
+	// Separate presentation-only catalog for the official Android Auto media browser.
+	private static final String CUSTOM_CAR_ROOT = "custom-car-audio";
+	private static final String CUSTOM_RECENT_AUDIO = "custom-car-audio-recent";
+	private static final String ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead";
+	private String lastCarAudioId;
 	private static final int NOTIF_ID = 1;
 	private static final String NOTIF_CHANNEL_ID = "Fermata";
 	private DefaultMediaLib lib;
@@ -188,11 +193,13 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	public BrowserRoot onGetRoot(@NonNull String clientPackageName, int clientUid,
 															 Bundle rootHints) {
 		Bundle extras = new Bundle();
-		extras.putBoolean(EXTRA_MEDIA_SEARCH_SUPPORTED, true);
+		boolean car = isCustomCarBrowser(clientPackageName);
+		Log.i("Media browser connected: ", clientPackageName, ", simplified catalog: ", car);
+		extras.putBoolean(EXTRA_MEDIA_SEARCH_SUPPORTED, !car);
 		extras.putBoolean(CONTENT_STYLE_SUPPORTED, true);
 		extras.putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
 		extras.putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST_ITEM_HINT_VALUE);
-		return new BrowserRoot(getLib().getRootId(), extras);
+		return new BrowserRoot(car ? CUSTOM_CAR_ROOT : getLib().getRootId(), extras);
 	}
 
 	@Override
@@ -203,18 +210,52 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 	@Override
 	public void onLoadChildren(@NonNull String parentMediaId,
 														 @NonNull Result<List<MediaItem>> result) {
-		getLib().getChildren(parentMediaId, result);
+		if (CUSTOM_CAR_ROOT.equals(parentMediaId)) {
+			result.sendResult(java.util.Collections.singletonList(recentAudioCategory()));
+		} else if (CUSTOM_RECENT_AUDIO.equals(parentMediaId)) {
+			result.detach();
+			PlayableItem current = callback.getCurrentItem();
+			me.aap.utils.async.FutureSupplier<PlayableItem> recent =
+					(current != null && !current.isVideo())
+							? me.aap.utils.async.Completed.completed(current) : getLib().getLastPlayedItem();
+			recent.then(i -> (i == null || i.isVideo())
+					? me.aap.utils.async.Completed.<MediaItem>completedNull() : i.asMediaItem())
+					.onCompletion((item, error) -> {
+						if (error != null) Log.e(error, "Unable to load recent audio");
+						result.sendResult(item == null || error != null
+								? java.util.Collections.emptyList() : java.util.Collections.singletonList(item));
+					});
+		} else {
+			getLib().getChildren(parentMediaId, result);
+		}
 	}
 
 	@Override
 	public void onLoadItem(String itemId, @NonNull Result<MediaItem> result) {
-		getLib().getItem(itemId, result);
+		if (CUSTOM_RECENT_AUDIO.equals(itemId)) result.sendResult(recentAudioCategory());
+		else getLib().getItem(itemId, result);
 	}
 
 	@Override
 	public void onSearch(@NonNull String query, Bundle extras,
 											 @NonNull Result<List<MediaItem>> result) {
-		getLib().search(query, result);
+		// The simplified recent-audio catalog is not a YouTube or general media search.
+		if (isCustomCarBrowser(getCurrentBrowserInfo().getPackageName())) {
+			result.sendResult(java.util.Collections.emptyList());
+		} else getLib().search(query, result);
+	}
+
+	private boolean isCustomCarBrowser(String packageName) {
+		return BuildConfig.AUTO && ANDROID_AUTO_PACKAGE.equals(packageName);
+	}
+
+	private MediaItem recentAudioCategory() {
+		return new MediaItem(new MediaDescriptionCompat.Builder()
+				.setMediaId(CUSTOM_RECENT_AUDIO)
+				.setTitle(getString(R.string.custom_car_recent_audio))
+				.setIconUri(android.net.Uri.parse("android.resource://" + getPackageName()
+						+ "/" + R.drawable.audiotrack))
+				.build(), MediaItem.FLAG_BROWSABLE);
 	}
 
 	@Override
@@ -224,6 +265,11 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 
 	@SuppressLint("SwitchIntDef")
 	void updateNotification(int st, PlayableItem currentItem) {
+		String audioId = (currentItem != null && !currentItem.isVideo()) ? currentItem.getId() : null;
+		if (!java.util.Objects.equals(lastCarAudioId, audioId)) {
+			lastCarAudioId = audioId;
+			notifyChildrenChanged(CUSTOM_RECENT_AUDIO);
+		}
 		switch (st) {
 			case STATE_NONE, STATE_STOPPED, STATE_ERROR -> stopForeground(true);
 			case STATE_PAUSED -> {
