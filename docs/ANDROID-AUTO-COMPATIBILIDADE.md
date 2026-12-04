@@ -37,3 +37,21 @@ Referências oficiais:
 - https://developer.android.com/training/cars
 
 A categoria de vídeo não é equivalente à categoria de áudio. A documentação oficial consultada não oferece suporte à interface de streaming de vídeo no Android Auto projetado; o suporte de vídeo estacionado descrito é para Android Automotive OS. Não classificar a interface de vídeo como navegação ou mídia de áudio para tentar contornar essa limitação.
+
+## Teste da r2 — 04/12/2026
+
+No DHU oficial para Windows, o serviço com ícone vermelho do Custom abriu a biblioteca nativa do Android Auto com Pastas, Favoritos, Lista de Reprodução e TV. A tela principal do YouTube ainda não apareceu; não foi confirmada reprodução de áudio.
+
+## Candidato r3
+
+O serviço fornece uma hierarquia separada para o cliente Android Auto (com.google.android.projection.gearhead), usando onGetRoot e onLoadChildren. A única categoria é Áudio recente. Ela apresenta o item de áudio atual ou o último item reproduzido, somente se identificado como não vídeo; não inventa conteúdo nem converte vídeos em itens de áudio. A pesquisa genérica não é anunciada nessa hierarquia. A biblioteca original e os dados permanecem intactos para outros clientes. Isso é uma alteração da apresentação, não um mecanismo de restrição de reprodução nem uma implementação do YouTube para Android Auto.
+
+Referência: https://developer.android.com/training/cars/media/create-media-browser/content-hierarchy
+
+Validação no DHU:
+1. Confirmar que o Custom apresenta apenas a categoria Áudio recente.
+2. Sem histórico de áudio, verificar o estado vazio normal.
+3. Com arquivo de áudio legítimo reproduzido no telefone, verificar título, item e controles; confirmar que vídeo não aparece nessa categoria.
+4. Confirmar que o aplicativo original continua com suas categorias.
+5. Verificar que abrir o serviço não inicia reprodução por si só.
+6. Conferir o registro Media browser connected e o nome do cliente se a hierarquia anterior permanecer.

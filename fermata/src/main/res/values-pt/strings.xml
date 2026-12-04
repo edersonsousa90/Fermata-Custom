@@ -393,4 +393,5 @@
     <string name="custom_system_description">Atualizações, backup e informações do aplicativo</string>
     <string name="custom_interface_description">Aparência do celular e do Android Auto</string>
     <string name="custom_youtube_description">Tema, reprodução e proporção do vídeo</string>
+    <string name="custom_car_recent_audio">Áudio recente</string>
 </resources>
