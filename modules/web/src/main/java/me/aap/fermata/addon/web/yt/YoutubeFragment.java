@@ -9,10 +9,6 @@ import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
 import me.aap.fermata.addon.AddonManager;
 import me.aap.fermata.addon.web.FermataChromeClient;
 import me.aap.fermata.addon.web.FermataWebView;
@@ -39,7 +35,6 @@ import me.aap.utils.ui.view.ToolBarView;
 @SuppressWarnings("unused")
 public class YoutubeFragment extends WebBrowserFragment implements FermataServiceUiBinder.Listener {
 	private static final String DEFAULT_URL = "https://m.youtube.com";
-	private static final Set<String> DEFAULT_URLS = new HashSet<>(Arrays.asList(DEFAULT_URL, DEFAULT_URL + '/'));
 	private static final Pref<LongSupplier> RESUME_POS = Pref.l("YT_RESUME_POS", 0L);
 	private boolean playOnResume;
 
@@ -78,10 +73,14 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			}
 			YoutubeChromeClient chromeClient = new YoutubeChromeClient(webView, videoView);
 			webView.init(addon, webClient, chromeClient);
+			if (!a.isCarActivity()) {
+				// Opening the feed must not start the first recommended video.
+				webView.getSettings().setMediaPlaybackRequiresUserGesture(true);
+			}
 			registerListeners(a);
 			YoutubeWebView.Video v = (state != null) ? new YoutubeWebView.Video(url, pos, !pause) :
 					a.isCarActivity() ? YoutubeWebView.takeOverVideo(a.getMediaSessionCallback(), webView) : null;
-			if ((v == null) && (state == null)) {
+			if ((v == null) && (state == null) && a.isCarActivity()) {
 				// Fresh start, e.g. the process was killed after Android Auto disconnected
 				v = addon.getLastVideo(a.isCarActivity());
 				if (v != null) {
@@ -182,7 +181,7 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 			if (chrome == null) return;
 
 			// Only while on screen: off screen, full screen would hide the page and pause the video
-			if (isResumed() && !DEFAULT_URLS.contains(getUrl())) chrome.enterFullScreen();
+			if (isResumed() && YoutubeUrls.isVideoUrl(getUrl())) chrome.enterFullScreen();
 		} else if (YoutubeMediaEngine.isYoutubeItem(oldItem)) {
 			FermataWebView v = getWebView();
 			if (v == null) return;
