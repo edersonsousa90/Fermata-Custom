@@ -89,9 +89,8 @@ public class YoutubeFragment extends WebBrowserFragment implements FermataServic
 					if (a.isCarActivity()) v = new YoutubeWebView.Video(v.url(), v.position(), false, v.left());
 				}
 			}
-			YoutubeWebView.Video video = v;
-			webView.loadUrl(DEFAULT_URL);
-			if ((video != null) && !DEFAULT_URL.equals(video.url())) a.post(() -> webView.reopen(video));
+			if (v == null) webView.loadUrl(DEFAULT_URL);
+			else webView.reopen(v);
 		});
 	}
 

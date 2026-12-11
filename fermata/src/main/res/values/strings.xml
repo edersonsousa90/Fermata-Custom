@@ -404,4 +404,5 @@
     <string name="custom_interface_description">Phone and Android Auto appearance</string>
     <string name="custom_youtube_description">Theme, playback and video aspect ratio</string>
     <string name="custom_car_recent_audio">Recent audio</string>
+    <string name="custom_car_recent_audio_summary">Audio tracks only. Open YouTube on your phone.</string>
 </resources>

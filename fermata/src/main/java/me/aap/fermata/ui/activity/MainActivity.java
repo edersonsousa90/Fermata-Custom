@@ -18,6 +18,7 @@ import static me.aap.utils.pref.PreferenceStore.Pref.sa;
 import static me.aap.utils.ui.UiUtils.showAlert;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -64,6 +65,7 @@ public class MainActivity extends SplitCompatActivityBase
 		implements FermataActivity, AddonManager.Listener {
 	private static FermataMediaServiceConnection service;
 	private static MainActivity activeInstance;
+	private int nightMode;
 
 	@Nullable
 	public static MainActivity getActiveInstance() {
@@ -100,6 +102,7 @@ public class MainActivity extends SplitCompatActivityBase
 
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
+		nightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
 		MainActivityDelegate.setTheme(this,
 				isCarActivity() || FermataApplication.get().isMirroringMode());
 		AddonManager.get().addBroadcastListener(this);
@@ -110,6 +113,19 @@ public class MainActivity extends SplitCompatActivityBase
 			}
 		});
 		super.onCreate(savedInstanceState);
+	}
+
+	@Override
+	public void onConfigurationChanged(@NonNull Configuration newConfig) {
+		super.onConfigurationChanged(newConfig);
+		int newNightMode = newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+		if (nightMode == newNightMode) return;
+		nightMode = newNightMode;
+
+		boolean auto = isCarActivity() || FermataApplication.get().isMirroringMode();
+		if (MainActivityPrefs.get().getThemePref(auto) == MainActivityPrefs.THEME_SYSTEM) {
+			getActivityDelegate().onSuccess(MainActivityDelegate::recreate);
+		}
 	}
 
 	@Override

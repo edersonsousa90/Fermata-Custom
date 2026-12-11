@@ -253,6 +253,7 @@ public class FermataMediaService extends MediaBrowserServiceCompat {
 		return new MediaItem(new MediaDescriptionCompat.Builder()
 				.setMediaId(CUSTOM_RECENT_AUDIO)
 				.setTitle(getString(R.string.custom_car_recent_audio))
+				.setSubtitle(getString(R.string.custom_car_recent_audio_summary))
 				.setIconUri(android.net.Uri.parse("android.resource://" + getPackageName()
 						+ "/" + R.drawable.audiotrack))
 				.build(), MediaItem.FLAG_BROWSABLE);
